@@ -51,6 +51,8 @@
 
 /* for PRIX64 */
 #include <inttypes.h>
+#include <stdlib.h>
+#include <math.h>
 
 #include <assert.h>
 #include <stdarg.h>
@@ -831,6 +833,14 @@ static void modesSendStratuxOutput(struct modesMessage *mm, struct aircraft *a) 
 
     char *end = p + STRATUX_MAX_PACKET_SIZE;
 
+    // Use the original E80 RSSI for Stratux output when available.
+    // Convert dBm to linear power, as expected by traffic.go.
+    double outputSignalLevel = mm->signalLevel;
+
+    if (mm->hasE80Rssi) {
+        outputSignalLevel = pow(10.0, mm->e80RssiDb / 10.0);
+    }
+
     // Begin populating the traffic.go fields.
     // ICAO address, Mode S message types, and signal level
 
@@ -850,14 +860,14 @@ static void modesSendStratuxOutput(struct modesMessage *mm, struct aircraft *a) 
             "\"DF\":%d,\"CA\":%d,"
             "\"TypeCode\":%u,"
             "\"SubtypeCode\":%u,"
-            "\"SignalLevel\":%f,"
+            "\"SignalLevel\":%.9g,"
             "\"Gain\":%f,"
             "\"IsMlat\":%s,",
             mm->addr,
             mm->msgtype, cacf,
             mm->metype,
             mm->mesub,
-            mm->signalLevel, // what precision and range is needed for RSSI?
+            outputSignalLevel,
             sdrGetGainDb(sdrGetGain()),
             is_mlat_str);
 
@@ -1384,6 +1394,9 @@ static bool signalFromHex(const char *hex, double *signal)
 //
 static int decodeHexMessage(struct client *c, char *hex) {
     int l = strlen(hex), j;
+    char *rssi;
+    char *endptr;
+    double rssiValue;
     unsigned char msg[MODES_LONG_MSG_BYTES];
     struct modesMessage mm;
     static struct modesMessage zeroMessage;
@@ -1407,7 +1420,7 @@ static int decodeHexMessage(struct client *c, char *hex) {
     // Turn the message into binary.
     // Accept *-AVR raw @-AVR/BEAST timeS+raw %-AVR timeS+raw (CRC good) <-BEAST timeS+sigL+raw
     // and some AVR records that we can understand
-    if (hex[l-1] != ';') {return (0);} // not complete - abort
+    if (l == 0 || hex[l-1] != ';') {return (0);} // not complete - abort
 
     switch (hex[0]) {
         case '<':
@@ -1447,6 +1460,26 @@ static int decodeHexMessage(struct client *c, char *hex) {
             // [l-1]     ';'
             if (l < 4)
                 return 0; // truncated
+
+            // Optional E80 RSSI suffix: ;ss=-80.0;
+            // Only the '*' AVR format is used for E80 input.
+            if (hex[0] == '*' && (rssi = strstr(hex, ";ss=")) != NULL) {
+                rssiValue = strtod(rssi + 4, &endptr);
+
+                if (endptr == rssi + 4 ||
+                    strcmp(endptr, ";") != 0 ||
+                    !isfinite(rssiValue) ||
+                    rssiValue < -200.0 || rssiValue > 20.0) {
+                    return 0; // malformed RSSI
+                }
+
+                mm.e80RssiDb = rssiValue;
+                mm.hasE80Rssi = 1;
+
+                // Restrict the input to the original *HEX; frame.
+                l = (int)(rssi - hex) + 1;
+            }
+
             hex++;
             l -= 2;
             break;

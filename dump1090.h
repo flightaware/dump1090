@@ -455,6 +455,8 @@ struct modesMessage {
     uint64_t      sysTimestampMsg;                // Timestamp of the message (system time)
     int           remote;                         // If set this message is from a remote station
     double        signalLevel;                    // RSSI, in the range [0..1], as a fraction of full-scale power
+    double        e80RssiDb;                      // E80 RSSI in dBm
+    int           hasE80Rssi;                     // Set when e80RssiDb contains a valid value
     int           score;                          // Scoring from scoreModesMessage, if used
     int           reliable;                       // is this a "reliable" message (uncorrected DF11/DF17/DF18)?
 
