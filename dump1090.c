@@ -50,6 +50,7 @@
 #include "dump1090.h"
 #include "cpu.h"
 
+#include <curses.h>
 #include <stdarg.h>
 
 struct _Modes Modes;
@@ -85,6 +86,7 @@ static void sigintHandler(int dummy) {
     MODES_NOTUSED(dummy);
     signal(SIGINT, SIG_DFL);  // reset signal handler - bit extra safety
     Modes.exit = 1;           // Signal to threads that we are done
+    if (Modes.scope || Modes.interactive) endwin();
     log_with_timestamp("Caught SIGINT, shutting down..\n");
 }
 
@@ -92,6 +94,7 @@ static void sigtermHandler(int dummy) {
     MODES_NOTUSED(dummy);
     signal(SIGTERM, SIG_DFL); // reset signal handler - bit extra safety
     Modes.exit = 1;           // Signal to threads that we are done
+    if (Modes.scope || Modes.interactive) endwin();
     log_with_timestamp("Caught SIGTERM, shutting down..\n");
 }
 
@@ -481,8 +484,10 @@ static void backgroundTasks(void) {
     }
 
 
-    // Refresh screen when in interactive mode
-    if (Modes.interactive) {
+    // Refresh screen when in interactive or scope mode
+    if (Modes.scope) {
+        scopeShowData();
+    } else if (Modes.interactive) {
         interactiveShowData();
     }
 
@@ -711,6 +716,8 @@ int main(int argc, char **argv) {
             fprintf(stderr, "warning: --aggressive not supported in this build, option ignored (consider '--fix-2bit' instead)\n");
         } else if (!strcmp(argv[j],"--interactive")) {
             Modes.interactive = 1;
+        } else if (!strcmp(argv[j],"--scope")) {
+            Modes.scope = 1;
         } else if (!strcmp(argv[j],"--interactive-ttl") && more) {
             Modes.interactive_display_ttl = (uint64_t)(1000 * atof(argv[++j]));
         } else if (!strcmp(argv[j],"--interactive-show-distance")) {
@@ -821,6 +828,11 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (Modes.scope && Modes.interactive) {
+        fprintf(stderr, "--scope and --interactive cannot be used together.\n");
+        exit(1);
+    }
+
     if (Modes.sdr_type == SDR_NONE && !Modes.net) {
         fprintf(stderr,
                 "No SDR available and network mode not enabled; nothing to do!\n"
@@ -872,7 +884,10 @@ int main(int argc, char **argv) {
     writeJsonToFile("stats.json", generateStatsJson);
     writeJsonToFile("aircraft.json", generateAircraftJson);
 
-    interactiveInit();
+    if (Modes.scope)
+        scopeInit();
+    else
+        interactiveInit();
 
     // If the user specifies --net-only, just run in order to serve network
     // clients without reading data from the RTL device
@@ -928,6 +943,7 @@ int main(int argc, char **argv) {
             start_cpu_timing(&start_time);
             backgroundTasks();
             end_cpu_timing(&start_time, &Modes.stats_current.background_cpu);
+            if (Modes.scope) scopeShowData();
         }
 
         log_with_timestamp("Waiting for receive thread termination");
@@ -941,7 +957,10 @@ int main(int argc, char **argv) {
         }
     }
 
-    interactiveCleanup();
+    if (Modes.scope)
+        scopeCleanup();
+    else
+        interactiveCleanup();
 
     // Write final stats
     flush_stats(0);

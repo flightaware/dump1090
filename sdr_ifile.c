@@ -225,7 +225,7 @@ void ifileRun()
         outbuf->validLength = outbuf->overlap + samples_read;
         outbuf->flags = 0;
 
-        if (ifile.throttle || Modes.interactive) {
+        if (ifile.throttle || Modes.interactive || Modes.scope) {
             // Wait until we are allowed to release this buffer to the FIFO
             while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next_buffer_delivery, NULL) == EINTR)
                 ;
