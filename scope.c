@@ -20,7 +20,7 @@
 #define PI 3.14159265358979323846
 #define TAU (2.0 * PI)
 
-#define SCOPE_RANGE_NM 24.0 // AB: TODO - Make dynamic based on furthest detection
+#define SCOPE_RANGE_NM 24.0
 
 typedef enum {
     SCOPE_MINIMAL = 0,
