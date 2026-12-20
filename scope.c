@@ -44,7 +44,7 @@ char **screen;
 static double start_time;
 int contacts = 0;
 ScopeMode scopeMode = SCOPE_CALLSIGN;
-bool showRadarSweep = false;
+bool showRadarSweep = true;
 
 static int convert_altitude(int ft)
 {
