@@ -372,6 +372,7 @@ struct _Modes {                             // Internal state
     int   quiet;                     // Suppress stdout
     uint32_t show_only;              // Only show messages from this ICAO
     int   interactive;               // Interactive mode
+    int   scope;                     // Scope display mode
     uint64_t interactive_display_ttl;// Interactive mode: TTL display
     int interactive_display_size;    // Size of TTL display
     int   interactive_show_distance; // Show aircraft distance and bearing instead of lat/lon
@@ -681,6 +682,14 @@ void  interactiveInit(void);
 void  interactiveShowData(void);
 void  interactiveCleanup(void);
 void  interactiveNoConnection(void);
+
+//
+// Functions exported from scope.c
+//
+void  scopeInit(void);
+void  scopeShowData(void);
+void  scopeCleanup(void);
+void  scopeNoConnection(void);
 
 // Provided by dump1090.c / view1090.c / faup1090.c
 void receiverPositionChanged(float lat, float lon, float alt);
