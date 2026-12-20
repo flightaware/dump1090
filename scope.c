@@ -44,6 +44,7 @@ char **screen;
 static double start_time;
 int contacts = 0;
 ScopeMode scopeMode = SCOPE_CALLSIGN;
+bool showRadarSweep = false;
 
 static int convert_altitude(int ft)
 {
@@ -230,25 +231,27 @@ static void render(double t)
 
     initialize_screen();
 
-    for (int y = 0; y < SCREEN_HEIGHT; y++) {
-        for (int x = 0; x < SCREEN_WIDTH; x++) {
+    if (showRadarSweep) {
+        for (int y = 0; y < SCREEN_HEIGHT; y++) {
+            for (int x = 0; x < SCREEN_WIDTH; x++) {
 
-            double px = x;
-            double py = y * 2.0 + 0.5;
+                double px = x;
+                double py = y * 2.0 + 0.5;
 
-            if (distance(px, py) >= R - 0.3) continue;
+                if (distance(px, py) >= R - 0.3) continue;
 
-            double b = bearing(px, py);
-            double elapsed = ago(sweep, b);
-            double a = elapsed / TURN * TAU;
+                double b = bearing(px, py);
+                double elapsed = ago(sweep, b);
+                double a = elapsed / TURN * TAU;
 
-            if (a < TRAIL) {
-                if (a < 0.08)
-                    screen[y][x] = '#';
-                else if (a < 0.3)
-                    screen[y][x] = '+';
-                else
-                    screen[y][x] = '.';
+                if (a < TRAIL) {
+                    if (a < 0.08)
+                        screen[y][x] = '#';
+                    else if (a < 0.3)
+                        screen[y][x] = '+';
+                    else
+                        screen[y][x] = '.';
+                }
             }
         }
     }
@@ -355,7 +358,9 @@ void scopeNoConnection(void) {
 void scopeShowData(void) {
     if (!Modes.scope) return;
     clear();
-    if (getch() == ' ') scopeMode = (scopeMode + 1) % SCOPE_MODE_COUNT;
+    int ch = getch();
+    if (ch == ' ') scopeMode = (scopeMode + 1) % SCOPE_MODE_COUNT;
+    if (ch == 's' || ch == 'S') showRadarSweep = !showRadarSweep;
     double t = mt_time() - start_time;
     render(t);
     refresh();
